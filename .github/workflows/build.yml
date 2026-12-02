@@ -1,7 +1,7 @@
 name: build-pages
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main  # fresh head if this run waited for the other workflow
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
