@@ -179,24 +179,31 @@ def w(name, text):
         f.write(text)
 
 
+def publish(s, servers, tab, data, items, per, body):
+    """Writes the paginated pages of one tab. data is None = fetch failed: keep the pages published before."""
+    base = '%s-%s' % (tab, s['id'])
+    if data is None and os.path.exists(os.path.join(HERE, 'page', base + '.html')):
+        print('%-6s %s: no data, old pages kept' % (s['id'], tab))
+        return
+    n = max(1, (len(items) + per - 1) // per) if items else 1
+    for f in glob.glob(os.path.join(HERE, 'page', base + '-p[0-9]*.html')):
+        os.remove(f)  # generated pagination pages, rebuilt below
+    for pg in range(1, n + 1):
+        w(pfile(base, pg), shell(s, servers, tab, body(s, data, pg)))
+
+
 def main():
     cfg = json.load(open(os.path.join(HERE, 'pages.json'), encoding='utf-8'))
     servers = cfg['servers']
     os.makedirs(os.path.join(HERE, 'page'), exist_ok=True)
-    for f in glob.glob(os.path.join(HERE, 'page', '*-p[0-9]*.html')):
-        os.remove(f)  # generated pagination pages, rebuilt below
     bj = fetch(BANSJSON)
     bans = bj['bans'] if bj and isinstance(bj.get('bans'), list) else None
     for s in servers:
         w(s['id'] + '.html', shell(s, servers, 'srv', server_body(s)))
         d = fetch(OS % s['stats'])
         d = d if d and 'players' in d and d.get('name') else None
-        n = max(1, (len(d['players']) + PER_STATS - 1) // PER_STATS) if d else 1
-        for pg in range(1, n + 1):
-            w(pfile('stats-' + s['id'], pg), shell(s, servers, 'stats', stats_body(s, d, pg)))
-        n = max(1, (len(bans) + PER_BANS - 1) // PER_BANS) if bans else 1
-        for pg in range(1, n + 1):
-            w(pfile('bans-' + s['id'], pg), shell(s, servers, 'bans', bans_body(s, bans, pg)))
+        publish(s, servers, 'stats', d, d and d['players'], PER_STATS, stats_body)
+        publish(s, servers, 'bans', bans, bans, PER_BANS, bans_body)
         print('%-6s ok' % s['id'])
 
 
